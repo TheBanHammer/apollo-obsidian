@@ -1,0 +1,10 @@
+{
+  "id": "apollo-notes",
+  "name": "Apollo Notes",
+  "version": "0.2.1",
+  "minAppVersion": "1.11.4",
+  "description": "Sync your notes both ways with an Apollo server, and edit them live with your other devices.",
+  "author": "TheBanHammer",
+  "isDesktopOnly": false,
+  "authorUrl": "https://github.com/TheBanHammer"
+}

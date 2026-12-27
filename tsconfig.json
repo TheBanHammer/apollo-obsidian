@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "es2023", "module": "ESNext", "moduleResolution": "bundler", "lib": ["es2023", "DOM", "DOM.Iterable"],
+    "strict": true, "noUnusedLocals": true, "skipLibCheck": true, "allowJs": true, "checkJs": false, "noEmit": true,
+    "paths": { "fast-diff": ["./node_modules/fast-diff"] }, "types": ["node"]
+  },
+  "include": ["src"]
+}
