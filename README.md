@@ -29,7 +29,20 @@ Don't use a folder that iCloud, Dropbox or Obsidian Sync also copies to another 
 
 Needs Node 22 or later. `npm ci`, then `npm run check`, `npm run lint`, `npm test` and `npm run build`.
 
-The plugin is written alongside Apollo, whose own tests run it against the real server. Releases are copied here from there, so a pull request
-may be applied there first and closed here. To report a security problem, see [SECURITY.md](SECURITY.md).
+The tests need nothing else: `tests/stand-in.ts` stands in for Apollo's server, whose code is private. With a checkout of Apollo that has its
+packages installed, `APOLLO=../bh-apollo npm test` runs the same tests on the real server. Do that before a release, and whenever either side of
+the connection changes, because it's what shows that the stand-in still behaves like Apollo.
+
+- `RUNS=250 npm test` runs the random sync test for longer.
+- `src/engine.ts` syncs notes through their files and knows nothing about Obsidian. `src/live.ts` is live editing, `src/session.ts` one live
+  note, `src/editor.ts` what's drawn in the editor, and `src/attachments.ts` pictures. `src/vault.ts` is the only file that touches the vault.
+- `src/textDiff.js` is the server's own file. Keep the two the same.
+- `tests/fake/obsidian.ts` stands in for Obsidian. It can't show how Obsidian's own editor behaves, so try changes to `vault.ts`, `live.ts` and
+  `editor.ts` by hand.
+
+To release: raise `version` in `manifest.json` in a pull request, merge it, then choose Actions › Release › Run workflow. GitHub builds, signs, tags
+and releases that version. The rules that protect this repository are in `.github/rulesets`.
+
+To report a security problem, see [SECURITY.md](SECURITY.md).
 
 MIT licence.

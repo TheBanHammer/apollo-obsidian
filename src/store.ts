@@ -1,4 +1,4 @@
-import type { Changes, LocalFolder, Note, SavedConflict, State, Store } from './types.js'
+import { Replaced, type Changes, type LocalFolder, type Note, type SavedConflict, type State, type Store } from './types.js'
 
 const failure = (error: DOMException | null) => error ?? new Error('This device could not save its sync data')
 const done = <T>(request: IDBRequest<T>) => new Promise<T>((resolve, reject) => {
@@ -14,6 +14,7 @@ const TABLES = ['meta', 'notes', 'folders', 'conflicts']
 /** This device's records, in IndexedDB. Never in the vault: two devices sharing them would each miss changes. */
 export class LocalStore implements Store {
   private db: Promise<IDBDatabase> | null = null
+  private me = crypto.randomUUID()
   constructor(private name: string) {}
 
   private open() {
@@ -26,7 +27,8 @@ export class LocalStore implements Store {
   }
 
   async load(): Promise<State> {
-    const tx = (await this.open()).transaction(TABLES)
+    const tx = (await this.open()).transaction(TABLES, 'readwrite')
+    tx.objectStore('meta').put(this.me, 'owner')
     const [meta, notes, folders, conflicts] = await Promise.all([
       done(tx.objectStore('meta').get('sync') as IDBRequest<Pick<State, 'cursor' | 'latest' | 'joined'> | undefined>),
       done(tx.objectStore('notes').getAll() as IDBRequest<Note[]>),
@@ -43,6 +45,8 @@ export class LocalStore implements Store {
   async save(state: State, changes: Changes) {
     const tx = (await this.open()).transaction(TABLES, 'readwrite')
     const saved = finished(tx)
+    const owner = await done(tx.objectStore('meta').get('owner') as IDBRequest<string | undefined>)
+    if (owner !== this.me) { await saved; throw new Replaced('Another copy of the plugin has started') }
     if (changes.meta) tx.objectStore('meta').put({ cursor: state.cursor, latest: state.latest, joined: state.joined }, 'sync')
     for (const id of new Set(changes.notes ?? [])) {
       const note = state.notes.get(id)

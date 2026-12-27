@@ -57,6 +57,9 @@ export function makeChange(mirror: Uint8Array, edit: Edit): Change {
 export const has = (mirror: Uint8Array, { client, clock }: { client: number; clock: number }) =>
   (Y.decodeStateVector(Y.encodeStateVector(open(mirror))).get(client) ?? 0) >= clock
 
+/** Whether changes that others here were made on top of are missing. */
+export const incomplete = (mirror: Uint8Array) => { const { store } = open(mirror); return Boolean(store.pendingStructs ?? store.pendingDs) }
+
 export function toBase64(bytes: Uint8Array): string {
   let binary = ''
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))

@@ -89,8 +89,15 @@ export interface Changes {
   conflicts?: boolean
 }
 export interface Store {
+  /** Takes the records over from whichever copy of the plugin had them. */
   load(): Promise<State>
-  /** Saves what changed in one go: all of it, or none if Obsidian closes meanwhile. */
+  /** Saves what changed in one go: all of it, or none if Obsidian closes meanwhile. Throws Replaced if they've been taken over. */
   save(state: State, changes: Changes): Promise<void>
   clear(): Promise<void>
 }
+
+/**
+ * Another copy of the plugin has started. Obsidian doesn't wait for one to finish closing when it updates or restarts it, and
+ * the old one's last save would put an older note beside a newer cursor, which then never catches up.
+ */
+export class Replaced extends Error {}
