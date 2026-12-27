@@ -1,4 +1,4 @@
-import { apply, EMPTY, fromBase64, has, makeChange, toBase64, view, type Edit, type View } from './doc.js'
+import { apply, EMPTY, fromBase64, has, incomplete, makeChange, toBase64, view, type Edit, type View } from './doc.js'
 import { merge, settle, type Conflict } from './merge.js'
 import { dirOf, freePath, isInside, joinPath, safeName, sameKey, stemOf } from './names.js'
 import type { Api, By, Files, Folder, LiveState, LocalFolder, Note, Placed, SavedConflict, State, Store, Update } from './types.js'
@@ -45,6 +45,7 @@ export class Engine {
   private views = new Map<string, View>()
   private renames: { from: string; to: string }[] = []
   private live = new Map<string, Live>()
+  private refetched = new Set<string>()
   /** Goes up whenever a note's text may have changed. */
   revision = 0
   private running: Promise<unknown> = Promise.resolve()
@@ -237,6 +238,13 @@ export class Engine {
         let note = state.notes.get(id)
         if (!note) state.notes.set(id, note = { id, mirror: EMPTY, path: null, base: '', placed: null, stamp: '', inflight: null })
         this.setMirror(note, updates)
+      }
+      // Something before these never got here, so everything is asked for again. Once each: Apollo may not have it either.
+      const missing = [...byNote.keys()].filter(id => !this.refetched.has(id) && incomplete(state.notes.get(id)!.mirror))
+      if (missing.length && state.cursor > 0) {
+        for (const id of missing) this.refetched.add(id)
+        state.cursor = 0
+        continue
       }
       const news = state.latest !== reply.latest
       state.cursor = reply.cursor

@@ -1,5 +1,5 @@
 import { LiveNote, type TextChange } from './session.js'
-import type { By, LiveState } from './types.js'
+import { Replaced, type By, type LiveState } from './types.js'
 import type { Live, LiveStart } from './engine.js'
 
 /** An editor with a note in it. */
@@ -29,7 +29,7 @@ type Message =
   | { type: 'refused'; note_id: string }
 
 interface Seat { who: Who; note_id: string; anchor: unknown; head: unknown; typing: boolean; at: number }
-interface Session { live: LiveNote; pane: Pane; file: unknown; keepTimer: number; ending: boolean }
+interface Session { live: LiveNote; pane: Pane; file: unknown; keepTimer: number; ending: Promise<void> | null }
 
 export interface Host {
   panes(): Iterable<Pane>
@@ -196,7 +196,7 @@ export class LiveNotes {
     // Anything different should be what's just been typed. If nothing has, the editor hasn't caught up with its file yet.
     const text = pane.text()
     if (text !== from.body && Date.now() - (this.typedIn.get(pane) ?? 0) > TIMES.justTyped) return null
-    const live = new LiveNote(from.id, from.doc), session: Session = { live, pane, file: pane.file(), keepTimer: 0, ending: false }
+    const live = new LiveNote(from.id, from.doc), session: Session = { live, pane, file: pane.file(), keepTimer: 0, ending: null }
     this.sessions.set(from.id, session)
     live.onTyped = () => { this.typedAt(from.id, session) }
     if (text !== from.body) live.typed(this.difference(from.body, text))
@@ -272,15 +272,17 @@ export class LiveNotes {
     } catch (err) { console.error('Apollo Notes: could not keep live edits', err) }
   }
 
+  /** Settles once the note is back in the hands of rounds, for everyone who asks. */
   private async end(id: string) {
     const session = this.sessions.get(id)
-    if (!session) return
+    if (session) await (session.ending ??= this.finish(id, session))
+  }
+  private async finish(id: string, session: Session) {
     const { live, pane } = session
     // Anything not sent yet goes now, if it can. Otherwise it's in the file.
-    const last = this.caughtUp && !session.ending ? live.take() : null
+    const last = this.caughtUp ? live.take() : null
     if (last) this.send({ type: 'edit', note_id: id, update: last })
-    if (session.ending) return
-    session.ending = live.over = true
+    live.over = true
     const { text } = live
     window.clearTimeout(session.keepTimer)
     // Knowing it arrived saves working that out later.
@@ -292,7 +294,7 @@ export class LiveNotes {
     pane.show([])
     this.sendSoon()
     this.host.changed()
-    await this.host.leaveLive(id, state, text)
+    try { await this.host.leaveLive(id, state, text) } catch (err) { if (!(err instanceof Replaced)) throw err }
     this.host.soon(500)
   }
   private async endAll() { await Promise.all([...this.sessions.keys()].map(id => this.end(id))) }
