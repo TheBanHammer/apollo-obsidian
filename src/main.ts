@@ -78,10 +78,7 @@ export default class ApolloNotes extends Plugin {
       for (const found of Array.from(shown.querySelectorAll<HTMLElement>('img, .internal-embed'))) {
         const id = APOLLO_FILE.exec(found.getAttribute('src') ?? '')?.[1], src = id && this.picture(id)
         if (!src) continue
-        const img = document.createElement('img')
-        img.src = src
-        img.alt = found.getAttribute('alt') ?? ''
-        found.replaceWith(img)
+        found.replaceWith(createEl('img', { attr: { src, alt: found.getAttribute('alt') ?? '' } }))
       }
     })
     this.addRibbonIcon('refresh-cw', 'Sync with Apollo', () => void this.syncNow())

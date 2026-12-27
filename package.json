@@ -8,7 +8,7 @@
   },
   "scripts": {
     "check": "tsc --noEmit",
-    "lint": "eslint src",
+    "lint": "eslint --max-warnings 0 src manifest.json LICENSE && stylelint --max-warnings 0 styles.css",
     "test": "vitest run",
     "build": "node build.mjs"
   },
@@ -32,6 +32,8 @@
     "fake-indexeddb": "^6.2.9",
     "jszip": "^3.10.2",
     "obsidian": "^1.16.0",
+    "stylelint": "^18.3.0",
+    "stylelint-config-recommended": "^19.1.0",
     "typescript": "~5.9.0",
     "typescript-eslint": "^8.35.1",
     "vitest": "^5.1.2",

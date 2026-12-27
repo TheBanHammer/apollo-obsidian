@@ -8,6 +8,7 @@ const LINES = /[^\n]*\n|[^\n]+$/g
 const MAX_PIECES = 6000
 
 // Where the two texts start and stop differing, without splitting a character stored as two halves (an emoji).
+/** @param {string} from @param {string} to */
 function changedPart(from, to) {
   const shortest = Math.min(from.length, to.length)
   let start = 0
@@ -19,6 +20,7 @@ function changedPart(from, to) {
   return { start, before: from.slice(start, from.length - end), after: to.slice(start, to.length - end) }
 }
 
+/** @param {string} before @param {string} after @returns {[string[], string[]]} */
 function pieces(before, after) {
   for (const pattern of [WORDS, LINES]) {
     const a = before.match(pattern) ?? [], b = after.match(pattern) ?? []
@@ -30,15 +32,20 @@ function pieces(before, after) {
 /**
  * Changes a Y.Text to say `next`, touching only the words that differ. Replacing all of it would leave an edit made
  * elsewhere at the same time with nothing to sit beside, and it would land at the start of the note.
+ * @param {import('yjs').Text} yText
+ * @param {string} next
  */
 export function setText(yText, next) {
   const { start, before, after } = changedPart(yText.toString(), next)
   const [a, b] = pieces(before, after)
   // fast-diff compares characters, so each different piece gets a character of its own.
+  /** @type {Map<string, string>} */
   const codes = new Map()
+  /** @param {string[]} list */
   const encode = list => list.map(piece => {
-    if (!codes.has(piece)) codes.set(piece, String.fromCharCode(0x100 + codes.size))
-    return codes.get(piece)
+    const code = codes.get(piece) ?? String.fromCharCode(0x100 + codes.size)
+    codes.set(piece, code)
+    return code
   }).join('')
   const changes = diff(encode(a), encode(b))
   const known = [...codes.keys()]

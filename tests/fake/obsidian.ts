@@ -110,13 +110,36 @@ export class Modal {
   close() { this.onClose() }
 }
 let current: Modal
+export const version = { is: '1.13.0' }
+export const requireApiVersion = (v: string) => version.is.localeCompare(v, undefined, { numeric: true }) >= 0
 export class Setting {
+  shown: any = { fields: [] }; nameEl = element()
+  constructor(page?: any) { page?.rows?.push(this) }
+  setName(name: string) { this.shown.name = name; return this }
+  setDesc(desc: string) { this.shown.desc = desc; return this }
+  addText(fn: any) { return this.field(fn) }
+  addToggle(fn: any) { return this.field(fn) }
+  private field(fn: any) {
+    const f: any = { setPlaceholder: () => f, setValue: (v: any) => { f.value = v; return f }, onChange: (g: any) => { f.change = g; return f } }
+    fn(f); this.shown.fields.push(f); return this
+  }
   addButton(fn: any) {
     const b: any = { buttonEl: { addClass() {} }, setCta: () => b, setButtonText: (l: string) => { b.label = l; return b }, onClick: (f: any) => { b.click = f; return b } }
-    fn(b); current.buttons.push(b); return this
+    fn(b); (this.shown.fields as any[]).push(b); current?.buttons.push(b); return this
   }
 }
-export class PluginSettingTab { containerEl: any = { isShown: () => false }; constructor(public app: App) {} }
+export class PluginSettingTab {
+  containerEl: any = { rows: [], isShown: () => true, empty() { this.rows = [] } }
+  constructor(public app: App) {}
+  /** As Obsidian 1.13 draws a page. */
+  update() {
+    this.containerEl.empty()
+    for (const d of (this as any).getSettingDefinitions()) {
+      const row = new Setting(this.containerEl).setName(d.name).setDesc(d.desc)
+      d.render?.(row)
+    }
+  }
+}
 export class Plugin {
   constructor(public app: App, public data: any = null) {}
   protocol: any; commands: any[] = []; fakeBar = element()

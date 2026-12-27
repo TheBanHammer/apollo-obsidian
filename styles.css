@@ -3,6 +3,7 @@
 .apollo-sides { display: flex; flex-wrap: wrap; gap: var(--size-4-3); margin-top: var(--size-4-3); }
 .apollo-side { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: var(--size-4-2); padding: var(--size-4-3); background: var(--background-secondary); border-radius: var(--radius-s); }
 .apollo-side-name { font-weight: var(--font-semibold); color: var(--text-muted); }
+.apollo-problem { color: var(--text-error); }
 .apollo-side-text { flex: 1; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 
 /* Live notes. Colours are the theme's own, so they suit light, dark and custom themes. */
@@ -25,7 +26,7 @@
 .apollo-caret-name { position: absolute; bottom: 100%; left: -2px; z-index: 1; padding: 0 var(--size-2-3); border-radius: var(--radius-s) var(--radius-s) var(--radius-s) 0; background: var(--apollo-solid); color: #111; font: 600 var(--font-smallest) / 1.5 var(--font-interface); white-space: nowrap; pointer-events: none; user-select: none; }
 .cm-line:first-child .apollo-caret-name { top: 100%; bottom: auto; border-radius: 0 var(--radius-s) var(--radius-s) var(--radius-s); }
 
-.cm-panels:has(.apollo-bar) { background: transparent; border: 0; z-index: 5; }
+.cm-panels.apollo-panels { background: transparent; border: 0; z-index: 5; }
 .apollo-bar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-2); padding: var(--size-4-1) var(--size-4-3); background: var(--background-secondary); border-bottom: 1px solid var(--background-modifier-border); color: var(--text-normal); font: var(--font-ui-small) var(--font-interface); }
 .apollo-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-2); }
 button.apollo-chip { margin-left: auto; height: auto; min-height: var(--input-height); background: rgba(var(--apollo), 0.18); box-shadow: none; color: var(--text-normal); }

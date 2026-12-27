@@ -1,5 +1,7 @@
 # Apollo Notes
 
+![Apollo's logo, a rocket](./images/apollo.png)
+
 Keeps a folder in your vault and your notes in [Apollo](https://apollo.bssecure.net) the same, both ways. Apollo is a private, invite-only app, so
 **this plugin is only useful if you already have an account on an Apollo server.**
 

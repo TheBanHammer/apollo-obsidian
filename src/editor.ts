@@ -116,14 +116,9 @@ function blocks(look: Look, state: EditorState): DecorationSet {
 
 // ---- Pieces
 
-const el = (tag: string, cls = '', text = '') => {
-  const made = document.createElement(tag)
-  if (cls) made.className = cls
-  if (text) made.textContent = text
-  return made
-}
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => createEl(tag, { cls, text })
 const button = (text: string, press: () => void | Promise<void>, cls = '') => {
-  const made = el('button', cls, text) as HTMLButtonElement
+  const made = el('button', cls, text)
   made.type = 'button'
   made.addEventListener('mousedown', e => e.preventDefault()) // Leaves the cursor, and a phone's keyboard, as they are.
   made.addEventListener('click', () => void press())
@@ -260,7 +255,12 @@ function topBar(view: EditorView): Panel {
     dom.append(box)
   }
   draw()
-  return { dom, top: true, update: u => { if (u.startState.field(lookField) !== u.state.field(lookField)) draw() } }
+  return {
+    dom, top: true,
+    mount() { dom.parentElement?.addClass('apollo-panels') },
+    destroy() { dom.parentElement?.removeClass('apollo-panels') },
+    update: u => { if (u.startState.field(lookField) !== u.state.field(lookField)) draw() },
+  }
 }
 
 function follow(view: EditorView) {
@@ -364,7 +364,7 @@ class Picture extends WidgetType {
   constructor(private src: string, private alt: string) { super() }
   eq(other: Picture) { return other.src === this.src && other.alt === this.alt }
   toDOM(view: EditorView) {
-    const img = el('img', 'apollo-picture') as HTMLImageElement
+    const img = el('img', 'apollo-picture')
     img.src = this.src
     img.alt = this.alt
     img.onload = img.onerror = () => view.requestMeasure()
