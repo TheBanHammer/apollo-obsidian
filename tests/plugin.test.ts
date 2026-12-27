@@ -176,6 +176,30 @@ describe('small things', () => {
   })
 })
 
+describe.each(['1.12.0', '1.13.0'])('the settings page in Obsidian %s', version => {
+  beforeEach(() => { fake.version.is = version })
+  const open = (tab: any) => (version === '1.13.0' ? tab.update() : tab.display())
+  const names = (tab: any) => tab.containerEl.rows.map((r: any) => r.shown.name)
+  const field = (tab: any, name: string) => tab.containerEl.rows.find((r: any) => r.shown.name === name).shown.fields[0]
+
+  it('asks where Apollo is, then has the choices once connected', async () => {
+    const { plugin } = await plug()
+    open(plugin.tab)
+    expect(names(plugin.tab)).toEqual(['Apollo address', 'Folder for Apollo notes', 'Name for this device', 'Connect to Apollo'])
+    expect(field(plugin.tab, 'Apollo address').value).toBe(plugin.saved.address)
+
+    const p = (await connected()).plugin
+    expect(names(p.tab)).toEqual(['Apollo: synced', 'Synced folder', 'Connected to', 'Lines that changed in two places', 'Show other cursors',
+      'Tint new words', 'Show changes since last open', 'Rebuild sync data'])
+    await field(p.tab, 'Tint new words').change(false)
+    expect([p.saved.tint, p.data.tint]).toEqual([false, false])
+
+    fake.answers.push('Disconnect')
+    await field(p.tab, 'Connected to').click()
+    expect(names(p.tab)).toContain('Connect to Apollo')
+  })
+})
+
 it.runIf(process.env.APOLLO)('compares texts with the same code as the server', async () => {
   const { TEXT_DIFF } = await import(/* @vite-ignore */ `${process.env.APOLLO}/plugin-tests/server.js`), read = (path: string) => readFileSync(path, 'utf8')
   expect(read(new URL('../src/textDiff.js', import.meta.url).pathname)).toBe(read(TEXT_DIFF))
