@@ -1,9 +1,10 @@
 name: Release
 
-# Pushing a tag that matches the version in manifest.json, such as 0.2.1, releases that version.
+# Started by hand: Actions › Release › Run workflow, on main. It releases the version in manifest.json, and tags it.
 on:
-  push:
-    tags: ['[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+concurrency: release
 
 permissions: {}
 
@@ -14,15 +15,20 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - name: Check the tag
+      - name: Check the version
+        id: version
         run: |
-          test "$GITHUB_REF_NAME" = "$(jq -r .version manifest.json)" || { echo "::error::The tag isn't the version in manifest.json"; exit 1; }
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::This commit isn't on main"; exit 1; }
+          version=$(jq -r .version manifest.json)
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Releases are made from main"; exit 1; }
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::The version in manifest.json has to look like 1.2.3"; exit 1; }
+          if git ls-remote --exit-code --tags origin "refs/tags/$version" > /dev/null; then echo "::error::$version is already released"; exit 1; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
@@ -60,4 +66,5 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes plugin/main.js plugin/manifest.json plugin/styles.css
+          VERSION: ${{ needs.build.outputs.version }}
+        run: gh release create "$VERSION" --target "$GITHUB_SHA" --title "$VERSION" --generate-notes plugin/main.js plugin/manifest.json plugin/styles.css
