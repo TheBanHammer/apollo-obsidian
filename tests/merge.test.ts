@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { merge, settle } from '../src/merge.js'
+import { merge, settle, shared } from '../src/merge.js'
 import { safeName, freePath } from '../src/names.js'
 
 const base = '# Trip\n\nBook flights\nPack bags\nCall bank\n'
@@ -22,6 +22,24 @@ describe('merge', () => {
   })
 
   it('keeps both when neither started from anything', () => { expect(merge('', 'a', 'b').text).toBe('b\na') })
+})
+
+describe('two versions of a note with nothing known before them', () => {
+  const both = (mine: string, theirs: string) => { const from = shared(mine, theirs); return from === null ? null : merge(from, mine, theirs).text }
+  const welcome = 'This is your new *vault*.\n\nMake a note of something, [[create a link]]!\n\nWhen you are ready, delete this note and make the vault your own.'
+  it.each([
+    ['one has more', `${welcome} oo\n\nTest here\n`, welcome, `${welcome} oo\n\nTest here\n`],
+    ['the other has more', welcome, `${welcome} oo\n\nTest here\n`, `${welcome} oo\n\nTest here\n`],
+    ['each has something', with_('flights', 'flights by Friday'), with_('Call bank', 'Call bank today'), '# Trip\n\nBook flights by Friday\nPack bags\nCall bank today\n'],
+    ['nothing alike', 'Milk\nEggs\n', base, null],
+    ['one is empty', '', base, null],
+    ['a short note whose words are all in a long one', 'Book the bank', `${base}${'We went to the shop and then the bank by the river. '.repeat(20)}`, null],
+  ])('%s', (_, mine, theirs, text) => { expect(both(mine, theirs)).toBe(text) })
+  it('keeps every word of both', () => {
+    const rest = 'Leave on Thursday morning\nBack by Sunday night\n'
+    const mine = with_('flights', 'trains').replace('bank', 'mum') + rest, theirs = with_('Pack bags', 'Pack cases') + rest, text = both(mine, theirs)!
+    for (const word of `${mine} ${theirs}`.match(/\w+/g)!) expect(text).toContain(word)
+  })
 })
 
 describe('settle', () => {

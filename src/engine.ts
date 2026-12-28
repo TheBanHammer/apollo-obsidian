@@ -1,5 +1,5 @@
 import { apply, EMPTY, fromBase64, has, incomplete, makeChange, toBase64, view, type Edit, type View } from './doc.js'
-import { merge, settle, type Conflict } from './merge.js'
+import { merge, settle, type Conflict, shared } from './merge.js'
 import { dirOf, freePath, isInside, joinPath, safeName, sameKey, stemOf } from './names.js'
 import type { Api, By, Files, Folder, LiveState, LocalFolder, Note, Placed, SavedConflict, State, Store, Update } from './types.js'
 
@@ -505,7 +505,7 @@ class Round {
 
   /** Files that are already some note with none, by name and text, and files that only share its name. */
   private pair(strangers: Map<string, string>) {
-    const same: [Note, string][] = [], differ: string[] = []
+    const same: [Note, string][] = [], differ: [Note, string][] = []
     const free = new Map(strangers)
     for (const note of this.state.notes.values()) {
       const v = this.view(note)
@@ -517,11 +517,11 @@ class Round {
         const exact = stem === name
         if (!exact && !(stem.startsWith(`${name} (`) && /^ \(\d+\)$/.test(stem.slice(name.length)))) continue
         if (text === v.body) { same.push([note, path]); free.delete(path); break }
-        if (exact) differ.push(path)
+        if (exact) differ.push([note, path])
       }
     }
     const paired = new Set(same.map(([, path]) => path))
-    return { same, differ: differ.filter(path => !paired.has(path)), free }
+    return { same, differ: differ.filter(([, path]) => !paired.has(path)), free }
   }
 
   async plan(): Promise<Plan> {
@@ -537,12 +537,17 @@ class Round {
     const strangers = await this.strangers()
     if (!strangers.size) return
     const { same, differ, free } = this.pair(strangers)
-    for (const [note, path] of same) {
+    const take = (note: Note, path: string, base: string) => {
       const v = this.view(note)
-      Object.assign(note, { path, base: v.body, stamp: '', placed: { path, title: v.title, folder: this.known(v.folder) } })
+      Object.assign(note, { path, base, stamp: '', placed: { path, title: v.title, folder: this.known(v.folder) } })
     }
-    // The first time, a file that shares a note's name but not its text is set apart, so it's clear which is which.
-    if (!state.joined) for (const path of differ) {
+    for (const [note, path] of same) take(note, path, this.view(note).body)
+    // The first time, a file that shares a note's name is that note if they say much the same, and is merged with it.
+    // Otherwise it's set apart, so it's clear which is which.
+    if (!state.joined) for (const [note, path] of differ) {
+      if (!free.has(path)) continue // Two notes with this name.
+      const base = note.path ? null : shared(free.get(path)!, this.view(note).body)
+      if (base !== null) { take(note, path, base); free.delete(path); continue }
       const to = freePath(dirOf(path), `${stemOf(path)} (from Obsidian)`, '.md', this.taken())
       if (!await this.files.rename(path, to)) continue
       free.delete(path)

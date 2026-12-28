@@ -21,13 +21,21 @@ export class LocalStore implements Store {
     return this.db ??= new Promise((resolve, reject) => {
       const request = indexedDB.open(this.name, 1)
       request.onupgradeneeded = () => { for (const table of TABLES) request.result.createObjectStore(table) }
-      request.onsuccess = () => resolve(request.result)
+      request.onsuccess = () => { request.result.onclose = () => { this.db = null }; resolve(request.result) }
       request.onerror = () => { this.db = null; reject(failure(request.error)) }
     })
   }
 
+  /** Phones close the database while the app is in the background, and don't always say so. */
+  private async begin(tables: string | string[], mode: IDBTransactionMode) {
+    try { return (await this.open()).transaction(tables, mode) } catch {
+      this.db = null
+      return (await this.open()).transaction(tables, mode)
+    }
+  }
+
   async load(): Promise<State> {
-    const tx = (await this.open()).transaction(TABLES, 'readwrite')
+    const tx = await this.begin(TABLES, 'readwrite')
     tx.objectStore('meta').put(this.me, 'owner')
     const [meta, notes, folders, conflicts] = await Promise.all([
       done(tx.objectStore('meta').get('sync') as IDBRequest<Pick<State, 'cursor' | 'latest' | 'joined'> | undefined>),
@@ -43,7 +51,7 @@ export class LocalStore implements Store {
   }
 
   async save(state: State, changes: Changes) {
-    const tx = (await this.open()).transaction(TABLES, 'readwrite')
+    const tx = await this.begin(TABLES, 'readwrite')
     const saved = finished(tx)
     const owner = await done(tx.objectStore('meta').get('owner') as IDBRequest<string | undefined>)
     if (owner !== this.me) { await saved; throw new Replaced('Another copy of the plugin has started') }
@@ -62,15 +70,15 @@ export class LocalStore implements Store {
   }
 
   /** Small things that aren't part of a round. */
-  async get<T>(key: string): Promise<T | undefined> { return done((await this.open()).transaction('meta').objectStore('meta').get(key) as IDBRequest<T | undefined>) }
+  async get<T>(key: string): Promise<T | undefined> { return done((await this.begin('meta', 'readonly')).objectStore('meta').get(key) as IDBRequest<T | undefined>) }
   async put(key: string, value: unknown) {
-    const tx = (await this.open()).transaction('meta', 'readwrite')
+    const tx = await this.begin('meta', 'readwrite')
     tx.objectStore('meta').put(value, key)
     await finished(tx)
   }
 
   async clear() {
-    const tx = (await this.open()).transaction(TABLES, 'readwrite')
+    const tx = await this.begin(TABLES, 'readwrite')
     for (const table of TABLES) tx.objectStore(table).clear()
     await finished(tx)
   }

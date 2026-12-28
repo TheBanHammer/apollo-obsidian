@@ -1,6 +1,6 @@
 import type { EditorState } from '@codemirror/state'
 import { editorInfoField, editorLivePreviewField, Notice, Platform, Plugin, type TAbstractFile, type TFile } from 'obsidian'
-import { apolloApi, ask, ApolloError } from './api.js'
+import { apolloApi, ask, ApolloError, giveUp } from './api.js'
 import { APOLLO_FILE, Attachments, keptAt } from './attachments.js'
 import { changesBetween } from './changes.js'
 import { finishConnecting } from './connect.js'
@@ -19,6 +19,7 @@ interface Saved { address: string; folder: string; cursors: boolean; tint: boole
 const AFTER_EDIT = 2_000
 const EVERY = 10_000
 const EVERY_HIDDEN = 60_000
+const ASLEEP = 10_000
 
 export default class ApolloNotes extends Plugin {
   saved: Saved = { address: 'https://apollo.bssecure.net', folder: 'Apollo', cursors: true, tint: true, marks: true }
@@ -108,6 +109,14 @@ export default class ApolloNotes extends Plugin {
       const back = () => { this.live?.wake(); this.soon(0) }
       this.registerDomEvent(window, 'focus', back)
       this.registerDomEvent(window, 'online', back)
+      // Phones say this rather than 'focus', and stop everything soon after an app is left.
+      let left = 0
+      const page = activeDocument // The main window's.
+      this.registerDomEvent(page, 'visibilitychange', () => {
+        if (page.hidden) { left = Date.now(); this.soon(0); return }
+        if (left && Date.now() - left > ASLEEP) { giveUp(); this.live?.restart(); void this.busy?.then(() => this.soon(0)) }
+        back()
+      })
       this.registerEvent(this.app.workspace.on('layout-change', () => { this.live?.refresh(); this.paintDots() }))
       this.registerEvent(this.app.workspace.on('active-leaf-change', () => { this.live?.refresh(); this.live?.moved() }))
       this.registerInterval(window.setInterval(() => {
