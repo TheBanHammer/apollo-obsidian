@@ -97,6 +97,8 @@ export class LiveNotes {
 
   /** Tries now rather than when the next try is due. */
   wake() { if (!this.socket && !this.closed) { this.tries = 0; this.connect() } }
+  /** After being asleep. The connection has probably died without saying so. */
+  restart() { if (!this.closed) { this.drop(); this.wake() } }
 
   private connect() {
     window.clearTimeout(this.retry)

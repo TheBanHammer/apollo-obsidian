@@ -5,11 +5,15 @@ export class ApolloError extends Error {
   constructor(message: string, readonly status?: number) { super(message) }
 }
 const TIMEOUT = 60_000
+const waiting = new Set<() => void>()
+/** Stops waiting for whatever was asked. A phone that has been asleep may never hear the answers. */
+export const giveUp = () => { for (const stop of waiting) stop() }
 
 /** One request to Apollo. No answer, or an answer from whatever sits in front of it, has no `status`. */
 export async function ask<T>(address: string, method: string, path: string, { token, body }: { token?: string; body?: unknown } = {}): Promise<T> {
-  let timer = 0
-  const late = new Promise<never>((_, reject) => { timer = window.setTimeout(() => reject(new Error('timeout')), TIMEOUT) })
+  let stop = () => {}
+  const late = new Promise<never>((_, reject) => { stop = () => reject(new Error('timeout')) }), timer = window.setTimeout(stop, TIMEOUT)
+  waiting.add(stop)
   let status: number, text: string
   try {
     const res = await Promise.race([late, requestUrl({
@@ -21,7 +25,7 @@ export async function ask<T>(address: string, method: string, path: string, { to
     text = res.text
   } catch {
     throw new ApolloError("Can't reach Apollo")
-  } finally { window.clearTimeout(timer) }
+  } finally { window.clearTimeout(timer); waiting.delete(stop) }
   let data: unknown
   try { data = JSON.parse(text) } catch { throw new ApolloError("Can't reach Apollo") }
   if (status >= 400) throw new ApolloError((data as { error?: string } | null)?.error ?? `Apollo answered ${status}`, status)

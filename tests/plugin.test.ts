@@ -214,3 +214,18 @@ it('keeps its records from a copy of the plugin that is still closing', async ()
   await two.save({ ...next, cursor: 6 }, { meta: true })
   expect((await new LocalStore('two copies').load()).cursor).toBe(6)
 })
+
+it('opens its records again if the phone closed them', async () => {
+  const store = new LocalStore('closed'), state = await store.load()
+  ;(await (store as any).db).close()
+  await store.save({ ...state, cursor: 7 }, { meta: true })
+  expect((await new LocalStore('closed').load()).cursor).toBe(7)
+})
+
+it('stops waiting for answers when told to', async () => {
+  const { ask, giveUp } = await import('../src/api.js')
+  fake.net.request = () => new Promise(() => {})
+  const asked = expect(ask('https://apollo.test', 'GET', '/folders')).rejects.toThrow("Can't reach Apollo")
+  giveUp()
+  await asked
+})

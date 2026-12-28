@@ -50,6 +50,7 @@ interface Look {
 }
 const NOTHING: Look = { people: [], tints: [], marks: [], bar: () => '', open: null, cards: [], done: null, following: null }
 const TINT_MS = 3_000
+const COMPOSING_MS = 2_000
 
 const setLook = StateEffect.define<Partial<Look> | ((look: Look) => Partial<Look>)>()
 /** On changes that came from Apollo, so they aren't sent back. */
@@ -274,6 +275,7 @@ export class EditorPane implements Pane, PluginValue {
   private desk: Desk
   private fade = 0
   private gone = false
+  private typedAt = 0
   constructor(readonly view: EditorView) {
     this.desk = view.state.field(deskFacet)!
     // Not until the editor has finished being made.
@@ -289,7 +291,11 @@ export class EditorPane implements Pane, PluginValue {
   file() { return this.desk.file(this.view.state) }
   visible() { return !this.gone && this.view.dom.isConnected && this.view.dom.offsetParent !== null }
   text() { return this.view.state.doc.toString() }
-  composing() { return this.view.composing || this.view.compositionStarted }
+  /**
+   * Whether a word is being put together. Phone keyboards say so for as long as the cursor is in one, even when nobody is
+   * typing, so it only counts for a moment after the last key.
+   */
+  composing() { return (this.view.composing || this.view.compositionStarted) && Date.now() - this.typedAt < COMPOSING_MS }
   cursor() {
     if (!this.visible()) return null
     const { anchor, head } = this.view.state.selection.main
@@ -299,6 +305,7 @@ export class EditorPane implements Pane, PluginValue {
   update(update: ViewUpdate) {
     for (const tr of update.transactions) {
       if (!tr.docChanged || tr.annotation(fromApollo)) continue
+      this.typedAt = Date.now()
       const changes: TextChange[] = [], { length } = tr.startState.doc
       tr.changes.iterChanges((from, to, _a, _b, text) => changes.push({ from, to, text: text.toString() }))
       const whole = !tr.annotation(Transaction.userEvent) && length > 0 && changes.length === 1 && changes[0].from === 0 && changes[0].to === length

@@ -1,4 +1,4 @@
-import { diff3Merge } from 'node-diff3'
+import { diff3Merge, diffComm } from 'node-diff3'
 
 export interface Conflict { before: string; mine: string; theirs: string }
 export interface Merged { text: string; conflicts: Conflict[] }
@@ -36,6 +36,24 @@ export function merge(base: string, mine: string, theirs: string): Merged {
     return joinLines(t, m)
   }
 }
+
+/**
+ * What two versions of a note have in common, to merge them from when what they started as isn't known. Merged from this,
+ * whatever only one of them says is kept. Null if they're too different to be the same note.
+ */
+export function shared(mine: string, theirs: string): string | null {
+  const size = (s: string) => s.replace(/\s/g, '').length
+  const base = common(lines(mine), lines(theirs), (a, b) => {
+    // Lines that were edited. Matching words in unrelated lines would mix the two up, so those stay whole.
+    if (a.length + b.length > MAX_WORDS) return ''
+    const same = common(words(a), words(b))
+    return size(same) * 2 >= Math.max(size(a), size(b)) ? same : ''
+  })
+  return size(base) && size(base) * 2 >= Math.min(size(mine), size(theirs)) ? base : null
+}
+const MAX_WORDS = 20_000 // Characters. Comparing gets slow.
+const common = (a: string[], b: string[], within: (a: string, b: string) => string = () => '') =>
+  diffComm(a, b).map(part => ('common' in part ? join(part.common) : within(join(part.buffer1), join(part.buffer2)))).join('')
 
 /** Two blocks of lines, one after the other. The first may be the end of a file, with no line break. */
 export const joinLines = (first: string, second: string) =>

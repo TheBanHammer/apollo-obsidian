@@ -23,6 +23,15 @@ describe('joining', () => {
     expect(await a.sync({})).toEqual({ kind: 'synced' })
   })
 
+  it('puts a note that is nearly the same in both together, instead of making a second one', async () => {
+    const welcome = 'This is your new vault.\n\nWhen you are ready, delete this note.'
+    apollo.add('Welcome', `${welcome} oo\n\nTest here\n`); a.write('Welcome', welcome)
+    await a.sync()
+    expect(a.files.texts()).toEqual({ Welcome: `${welcome} oo\n\nTest here\n` })
+    expect(apollo.notes()).toEqual(a.files.texts())
+    expect(await a.sync({})).toEqual({ kind: 'synced' })
+  })
+
   it('pairs everything up again after losing its records, unsent edits included', async () => {
     apollo.add('Twin', 'one'); apollo.add('Twin', 'two'); apollo.add('What: now?', 'x'); apollo.add('', 'untitled')
     await a.sync()

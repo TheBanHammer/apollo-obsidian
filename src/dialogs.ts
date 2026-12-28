@@ -27,7 +27,7 @@ export function askToJoin(app: App, plan: Plan, where: string) {
     plan.download && `${count(plan.download, 'note')} will be added here from Apollo.`,
     plan.upload && `${count(plan.upload, 'note')} already in ${where} will be added to Apollo.`,
     plan.same && `${count(plan.same, 'note is', 'notes are')} the same in both.`,
-    plan.differ && `${count(plan.differ, 'note has', 'notes have')} the same name in both but different text. Both versions are kept, and the one from here gets “(from Obsidian)” in its name.`,
+    plan.differ && `${count(plan.differ, 'note has', 'notes have')} the same name in both but different text. Versions that are mostly alike are put together. Otherwise both are kept, and the one from here gets “(from Obsidian)” in its name.`,
   ].filter((line): line is string => !!line)
   return askUser(app, 'Start syncing with Apollo?', lines.length ? lines : ['There are no notes in either place yet.'], [
     { value: 'join', label: 'Start syncing', tone: 'cta' }, { value: 'no', label: 'Not now' },

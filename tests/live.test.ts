@@ -166,6 +166,18 @@ describe('a note open on two devices', () => {
     await until(() => saved() === 'zero\none かな\n')
   })
 
+  it('starts again after being asleep, with a connection that died without saying so', async () => {
+    const id = apollo.add('T', 'one\n'), a = await join(), pane = a.open('T.md')
+    await until(() => a.isLive())
+    const dead = (a.live as any).socket
+    dead.onmessage = dead.onclose = null
+    dead.send = () => {}
+    pane.type(3, 3, ' more')
+    apollo.edit(id, { body: 'zero\none\n' })
+    a.live!.restart()
+    await until(() => pane.content === 'zero\none more\n' && saved() === 'zero\none more\n')
+  })
+
   it("marks what changed while it was closed, and says it was Claude", async () => {
     const id = apollo.add('T', 'one\n'), a = await join(), pane = a.open('T.md')
     await until(() => a.isLive())
